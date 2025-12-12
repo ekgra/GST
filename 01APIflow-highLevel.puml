@@ -1,0 +1,54 @@
+@startuml
+title High-level GST API Flow: Taxpayer – ASP – GSP – GSTN
+
+actor Taxpayer as TP
+participant "GST Portal\n(My Profile / Manage API Access)" as GSTPortal
+participant "ASP App\n(e.g. ClearTax UI / API)" as ASP
+participant "GSP Infra\n(Approved by GSTN)" as GSP
+participant "GSTN System\n(Govt APIs)" as GSTN
+
+== Step 1: Enable API access on GST Portal ==
+
+TP -> GSTPortal : Login to GST portal
+TP -> GSTPortal : Go to My Profile\n> Manage API Access
+TP -> GSTPortal : Set Enable API Request = YES\nand choose duration (e.g. 30 days)
+GSTPortal -> TP : Confirmation: API access enabled\nfor this GSTIN
+
+note over GSTPortal
+  Is step ka matlab:
+  - Ye GSTIN ab API-based
+    access allow karega.
+  - External apps (ASP/GSP) ab
+    OTP ke through is GSTIN
+    ke liye token le sakte hain.
+end note
+
+== Step 2: Use ASP application ==
+
+TP -> ASP : Login / connect GSTIN\nand start using ASP (e.g. file GSTR-1)
+ASP -> TP : Ask for consent / OTP\nfor GST portal API access
+
+TP -> ASP : Enter OTP received\non mobile/email
+
+== Step 3: ASP <-> GSP <-> GSTN ==
+
+ASP -> GSP : Send GSTIN + OTP details\n(securely, internal call)
+GSP -> GSTN : Call GSTN auth API\n(generate token for GSTIN)
+GSTN --> GSP : Auth token / session info
+
+note over GSP, GSTN
+  Yahan se GSP, GSTN ki
+  official APIs use karke:
+  - GSTR-1 upload / save
+  - Get summary
+  - GSTR-3B, ledgers, etc.
+  operations kar sakta hai.
+end note
+
+GSP -> GSTN : Call GST APIs\n(e.g. Save/Submit GSTR-1)
+GSTN --> GSP : Response (success / error)
+
+GSP --> ASP : Pass processed result\nand simplified status
+ASP --> TP : Show status to user\n(e.g. GSTR-1 uploaded/filed)
+
+@enduml

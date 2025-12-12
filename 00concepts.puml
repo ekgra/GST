@@ -1,0 +1,219 @@
+@startuml
+title GST Workflow: GSTR-1 vs GSTR-3B (B2B, B2C, ITC, Payment & Reconciliation)
+
+/'
+High-level actors & systems
+'/
+
+actor "Business Owner\n(e.g. Restaurant)" as Seller
+actor "B2B Customer\n(Registered Business)" as B2B
+actor "B2C Customers\n(Unregistered Public)" as B2C
+participant "Internal Books\n(Tally / Excel / System)" as Books
+participant "GSTR-1\n(Outward Supplies Return)" as R1
+participant "GSTR-3B\n(Summary + Payment Return)" as G3B
+database "GSTN System\n(Govt Portal + DB)" as GSTN
+participant "Bank / Challan\nPayment Gateway" as Bank
+actor "Script / Tool\n(R1-3B Reco)" as RecoTool
+
+/' ===================== PHASE 0: DAILY BUSINESS ===================== '/
+== Phase 0: Roz ka business – Sales & Purchases ==
+
+group B2B Sale Example (Invoice-wise mandatory)
+  Seller -> B2B : Goods / services supply\n(e.g. Party order 1,00,000 + 18% GST)
+  Seller -> Books : Record B2B invoice\n- Invoice: RST/2025/008\n- Buyer GSTIN\n- Taxable: 1,00,000\n- GST: 18,000\n- Type: B2B
+  note right of Books
+    B2B = Registered buyer (has GSTIN)
+    → Isko ITC chahiye hoga.
+
+    Isliye:
+    - Invoice number, date
+    - Buyer GSTIN
+    - Taxable value
+    - GST breakup (CGST/SGST/IGST)
+    sab kuch track hota hai.
+  end note
+end
+
+group B2C Sales Example (Consolidated allowed)
+  B2C -> Seller : Many small B2C sales\n(cash, UPI, card, Zomato, Swiggy...)
+  Seller -> Books : Record daily / periodic totals\n(e.g. Day1: 25,000 + GST,\nDay2: 30,000 + GST, etc.)
+  note right of Books
+    B2C = Public / unregistered log
+
+    Inka koi ITC nahi banta.
+    Isliye GSTR-1 me
+    invoice-wise jaana zaroori nahi.
+    Lumpsum / consolidated entry\nallowed hoti hai.
+  end note
+end
+
+group Purchases & ITC
+  Seller -> "Suppliers\n(Metro, Packaging etc.)" : Purchase goods/services\n(with GST paid)
+  "Suppliers\n(Metro, Packaging etc.)" -> Seller : Tax invoice with GST
+  Seller -> Books : Record purchases + GST\n(e.g. Metro: 40,000 + 7,200 GST)
+  note right of Books
+    In purchases par diya hua GST
+    baad me Input Tax Credit (ITC)
+    ke roop me claim hoga.
+  end note
+end
+
+/' ===================== PHASE 1: GSTR-1 FILING ===================== '/
+== Phase 1: GSTR-1 – “Maine kitna becha?” ==
+
+Seller -> Books : Month-end close\n(Summarise all sales B2B + B2C)
+Books -> R1 : Upload outward supply details\n(B2B itemised, B2C consolidated)
+R1 -> GSTN : File GSTR-1 for the month
+
+note over R1, GSTN
+  GSTR-1 ka kaam:
+  - Government ko detailed\n    sales picture dena
+  - B2B invoices = invoice-wise
+  - B2C = aggregated / consolidated
+
+  B2B buyers ke liye:
+  Govt in invoices ko use karke
+  unke ITC (GSTR-2A/2B) dikhata hai.
+end note
+
+group Inside GSTR-1 Contents
+  note right of R1
+    B2B Entries (Example):
+      - TechCorp Pvt Ltd
+      - GSTIN: 29ABCDE1234F1Z0
+      - Invoice: RST/2025/008
+      - Taxable: 1,00,000
+      - GST: 18,000 (@18%)
+
+    B2C Entries (Example):
+      - Consolidated B2C:
+        Taxable: 75,000
+        GST: 3,750 (@5%)
+      - Rate / state wise breakup\nbhi ho sakta hai.
+  end note
+end
+
+/' ===================== PHASE 2: GSTR-3B PREPARATION ===================== '/
+== Phase 2: GSTR-3B – “Ab kitna tax dena hoga?” ==
+
+Seller -> Books : Prepare monthly summary\nfrom all transactions
+Books -> Books : Compute Output Tax\n(Sales pe liya hua GST)
+Books -> Books : Compute ITC\n(Eligible purchases ka GST)
+
+note right of Books
+  Basic formula (simplified):
+
+  Output Tax (from sales)
+    - Eligible Input Tax (ITC)
+    -------------------------
+    = Net GST Payable
+
+  Example:
+    Output Tax total = 21,500
+    Input Tax total  = 10,800
+    Net Payable      = 10,700
+end note
+
+Books -> G3B : Fill GSTR-3B form\nwith summary values\n(Output, ITC, Net Payable)
+G3B -> GSTN : File GSTR-3B return\nwith declared tax liability
+
+/' ===================== PHASE 3: CHALLAN & PAYMENT ===================== '/
+== Phase 3: Challan & Payment ==
+
+alt Tax is payable (Net > 0)
+  G3B -> Bank : Create challan & pay Net GST\n(e.g. ₹10,700)
+  Bank -> GSTN : Confirm payment\n(CIN / reference no.)
+  GSTN -> G3B : Mark liability as paid
+  note over GSTN
+    Is period ke liye:
+    - R1 = sales detail locked
+    - 3B = payment + summary locked
+
+    Govt ko mil gaya:
+    - Sales ka data
+    - Tax ka paisa
+  end note
+else ITC >= Output Tax (Net <= 0)
+  note over G3B
+    Agar Input Tax zyada hai,
+    to Net Payable 0 ho sakta hai.
+
+    Is case me challan/payment
+    nahi hota, sirf return file hoti hai.
+  end note
+end
+
+/' ===================== PHASE 4: R1 vs 3B RECONCILIATION ===================== '/
+== Phase 4: R1 vs 3B Reconciliation – “Jo dikhaya, woh diya bhi?” ==
+
+== 4.1 Govt side internal checks ==
+GSTN -> GSTN : Auto-analytics\ncompare R1 vs 3B\nfor each GSTIN, period-wise
+
+note right of GSTN
+  Govt high-level checks:
+  - R1 output tax ≈ 3B output tax?
+  - Kahin R1 me sales zyada
+    but 3B me tax kam to nahi?
+  - B2B invoices ke against
+    buyers ITC claim kar rahe honge.
+end note
+
+== 4.2 Seller / Consultant side reconciliation ==
+
+Seller -> RecoTool : Provide R1 data export\n(invoice-wise / consolidated)
+Seller -> RecoTool : Provide 3B data export\n(summary + ITC + payment)
+RecoTool -> RecoTool : Run reconciliation logic
+
+note right of RecoTool
+  Typical checks:
+  1) R1 total output tax vs 3B output tax
+  2) ITC claimed in 3B vs books
+  3) Net payable vs challan amount
+  4) B2B invoices completeness check\n     (koi invoice miss to nahi)
+end note
+
+RecoTool --> Seller : Reco report\n- OK entries\n- Mismatches\n- Potential errors/fraud
+
+/' ===================== PHASE 5: FRAUD / ERROR EXAMPLE ===================== '/
+== Phase 5: Fraud / Error Illustration ==
+
+group Example: R1 high, 3B low (suspicious)
+  Books -> R1 : Include invoice\nA1 Builders – 10,00,000 + 1,80,000 GST\n(Type: B2B)
+  R1 -> GSTN : File GSTR-1\n(output tax shows +1,80,000)
+
+  ... later ...
+
+  Books -> G3B : Under-report output tax\nin 3B (e.g. only 50,000 GST)
+  G3B -> GSTN : File 3B with lower tax
+
+  GSTN -> GSTN : Detect mismatch\n(R1 output >> 3B output)
+  note over GSTN
+    Buyer A1 Builders apne end se
+    full 1,80,000 ITC claim karega.
+
+    Seller ne 3B me kam tax diya.
+
+    Yaha se notices / scrutiny /\nassessment aa sakte hain.
+  end note
+
+  RecoTool -> Seller : Flag mismatch:\n"R1 shows 1,80,000 GST\nbut 3B shows much less"
+end group
+
+/' ===================== B2B vs B2C LOGIC SNAPSHOT ===================== '/
+== B2B vs B2C: Itemisation Logic Snapshot ==
+
+note over R1
+  GSTR-1 simplified rules:
+
+  B2B (registered buyer, GSTIN):
+    - Invoice-wise detail mandatory
+    - Kyunki buyer ko ITC milta hai
+    - Govt ko exact trace chahiye
+
+  B2C (unregistered public):
+    - Consolidated / summary allowed
+    - Invoice-wise upload zaroori nahi
+    - ITC movement nahi hota
+end note
+
+@enduml

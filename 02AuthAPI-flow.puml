@@ -1,0 +1,104 @@
+@startuml
+title GSTN Authentication + GSTR1 Filing Flow via GSP APIs
+
+actor User
+participant "ASP (Your App)" as ASP
+participant "GSP Gateway" as GSP
+participant "GSTN (Portal APIs)" as GSTN
+
+== 0. Pre-requisites (GST Portal Setup) ==
+note over User, GSTN
+  1. Taxpayer enables API Access on GST portal
+  2. Taxpayer authorises chosen GSP
+  3. ASP has: client_id, client_secret, gst_username, gstin, state_cd
+end note
+
+== 1. Request Authentication OTP ==
+User -> ASP: Login + choose "Connect GST via API"
+ASP -> GSP: GET /authentication/otprequest\n(email, gst_username, state_cd, ip_address,\n client_id, client_secret)
+note right of ASP
+  Params:
+   - email (query)
+   - gst_username, state_cd, ip_address (header)
+   - client_id, client_secret (header)
+end note
+
+GSP -> GSTN: Forward OTP request
+GSTN --> GSP: 200 OK { txn, otp_valid_upto, ... }
+GSP --> ASP: 200 OK { txn, otp_valid_upto, ... }
+
+ASP -> ASP: Store txn for this GST session
+ASP -> User: Show "OTP sent to registered email / mobile"
+
+== 2. Exchange OTP for Auth Token ==
+User -> ASP: Enter OTP received via SMS/Email
+ASP -> GSP: GET /authentication/authtoken\n(email, otp,\n gst_username, state_cd, ip_address,\n txn, client_id, client_secret)
+note right of ASP
+  Params:
+   - email, otp (query)
+   - gst_username, state_cd, ip_address (header)
+   - txn, client_id, client_secret (header)
+end note
+
+GSP -> GSTN: Validate OTP and create auth session
+GSTN --> GSP: 200 OK { auth_token, refresh_token,\n token_expiry, gstin_list, txn }
+GSP --> ASP: 200 OK { auth_token, refresh_token,\n token_expiry, txn }
+
+ASP -> ASP: Store auth_token + refresh_token + token_expiry
+
+== 3. (Optional) OTP for EVC for GSTR1 ==
+User -> ASP: Click "Initiate EVC for GSTR1"
+ASP -> GSP: GET /authentication/otpforevc\n(email, gstin, pan, form_type=GSTR1,\n gst_username, state_cd, ip_address,\n txn, client_id, client_secret)
+note right of ASP
+  Query: email, gstin, pan, form_type
+  Headers: gst_username, state_cd, ip_address,\n           txn, client_id, client_secret
+end note
+
+GSP -> GSTN: Request OTP for EVC
+GSTN --> GSP: 200 OK { evc_ref_no, otp_sent_to, ... }
+GSP --> ASP: 200 OK { evc_ref_no, otp_sent_to, ... }
+ASP -> User: Inform "EVC OTP sent (portal / email / SMS)"
+
+== 4. File GSTR1 Using Same txn ==
+User -> ASP: Click "File GSTR1 for ret_period"
+ASP -> ASP: Build encrypted GSTR1 JSON (content\nincluding any EVC details as per GSTN spec)
+
+ASP -> GSP: POST /gstr1/retfile\n(email, pan, gstin, ret_period,\n gst_username, state_cd, ip_address,\n txn, client_id, client_secret)\n body: { "content": "<encrypted_payload>" }
+note right of ASP
+  Query:
+    - email (API developer email)
+    - pan
+    - gstin
+    - ret_period (MMYYYY)
+  Headers:
+    - gst_username, state_cd, ip_address
+    - txn
+    - client_id, client_secret
+  Body:
+    - content: encrypted GSTR1 return data\n      (incl. EVC-related fields as per spec)
+end note
+
+GSP -> GSTN: Forward GSTR1 filing request
+GSTN --> GSP: 200 OK { arn, status, ack_dt, ... }
+GSP --> ASP: 200 OK { arn, status, ack_dt, ... }
+ASP -> User: Show "GSTR1 Filed" + ARN
+
+== 5. Refresh Token (background) ==
+loop When token near expiry
+  ASP -> GSP: GET /authentication/refreshtoken\n(email,\n gst_username, state_cd, ip_address,\n txn, client_id, client_secret)
+  GSP -> GSTN: Refresh auth token for txn
+  GSTN --> GSP: 200 OK { new_auth_token, token_expiry }
+  GSP --> ASP: 200 OK { new_auth_token, token_expiry }
+  ASP -> ASP: Update stored auth_token + expiry
+end loop
+
+== 6. Logout ==
+User -> ASP: Click "Logout from GST"
+ASP -> GSP: GET /authentication/logout\n(email,\n gst_username, state_cd, ip_address,\n txn, client_id, client_secret)
+GSP -> GSTN: Invalidate session for txn
+GSTN --> GSP: 200 OK { logout_status }
+GSP --> ASP: 200 OK { logout_status }
+ASP -> ASP: Clear tokens + txn for this user
+ASP -> User: Confirm logout
+
+@enduml

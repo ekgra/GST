@@ -1,0 +1,6 @@
+{
+  "rust-analyzer.workspace.discoverConfig": null,
+  "files.exclude": {
+    "**/__pycache__": true
+  }
+}

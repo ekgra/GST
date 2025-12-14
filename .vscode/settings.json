@@ -1,6 +1,7 @@
 {
   "rust-analyzer.workspace.discoverConfig": null,
   "files.exclude": {
-    "**/__pycache__": true
+    "**/__pycache__": true,
+    "**/__init__.py": true
   }
 }

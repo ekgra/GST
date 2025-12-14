@@ -1,0 +1,47 @@
+GSTR1 SUMMARY REPORT
+GSTIN      : 27AHQPA7588L1ZJ
+Period     : 122016
+
+Status     : SUCCESS
+Total Saves: 1
+Sections   : 11
+Records    : 1
+
+Section-wise counts:
+  - b2b: 1
+  - b2ba: 0
+  - b2cl: 0
+  - b2cla: 0
+  - cdnr: 0
+  - cdnra: 0
+  - b2cs: 0
+  - b2csa: 0
+  - exp: 0
+  - expa: 0
+  - hsn: 0
+
+Raw summary JSON:
+{
+  "gstin": "27AHQPA7588L1ZJ",
+  "retperiod": "122016",
+  "email": "dev@example.com",
+  "smrytyp": "S",
+  "status": "SUCCESS",
+  "total_saved_for_period": 1,
+  "total_sections": 11,
+  "total_records": 1,
+  "section_counts": {
+    "b2b": 1,
+    "b2ba": 0,
+    "b2cl": 0,
+    "b2cla": 0,
+    "cdnr": 0,
+    "cdnra": 0,
+    "b2cs": 0,
+    "b2csa": 0,
+    "exp": 0,
+    "expa": 0,
+    "hsn": 0
+  },
+  "message": "Mock GSTR1 summary"
+}
